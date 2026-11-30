@@ -56,6 +56,7 @@ ITG *icolTotal = NULL, *irowTotal = NULL;
 ITG neqPrev=0, nzsPrev=0;
 ITG *icolPrev=NULL,*irowPrev=NULL,*jqPrev=NULL,*offsetPrev=NULL;
 ITG inputformatPrev=-1;
+ITG symmetryflagPrev=-1;
 ITG basePrev=1;
 char noScale=1;
 
@@ -156,6 +157,7 @@ struct pastix_data_s {
     char mixed;
     pastix_data_t* pastix_data;
     spmatrix_t *spm;
+    ITG symmetryflagPrev;
 };
 
 typedef struct pastix_data_s pastix_data_object;
@@ -276,7 +278,7 @@ void pastix_init(double *ad, double *au, double *adb, double *aub,
     piparm[IPARM_GPU_NBR]   			= (int) gpu;
     piparm[IPARM_MIN_BLOCKSIZE] 		= 1024;
     piparm[IPARM_MAX_BLOCKSIZE] 		= 2048;
-    piparm[IPARM_FACTORIZATION] 		= PastixFactLU;
+    piparm[IPARM_FACTORIZATION] 		= (*symmetryflag == 0) ? PastixFactLDLT : PastixFactLU;
     piparm[IPARM_TASKS2D_WIDTH] 		= globDoublePrecision ? 256 : 128;
     piparm[IPARM_REFINEMENT]             	= PastixRefineGMRES;
     piparm[IPARM_MIXED]             	        = globDoublePrecision ? 0 : 1;
@@ -393,7 +395,9 @@ double *sigma,ITG *icol, ITG *irow,
     // jq for the merged matrix
     ITG* jqTotal = NULL;
     
-    if(*neq != neqPrev || *inputformat != inputformatPrev)
+    // an instance analysed for LDL^T cannot be reused for LU and vice versa
+    if(*neq != neqPrev || *inputformat != inputformatPrev
+       || *symmetryflag != symmetryflagPrev)
         forceRedo = 1;
     
     redo = forceRedo ? 1 : 0;
@@ -595,6 +599,7 @@ double *sigma,ITG *icol, ITG *irow,
         neqPrev = *neq;
         jqTotal = jqPrev;
         inputformatPrev = *inputformat;
+        symmetryflagPrev = *symmetryflag;
     }
     
     
@@ -1593,6 +1598,7 @@ void pastix_set_globals(char mode){
         temp2->irowPrev = irowPrev;
         temp2->jqPrev = jqPrev;
         temp2->inputformatPrev = inputformatPrev;
+        temp2->symmetryflagPrev = symmetryflagPrev;
         temp2->basePrev = basePrev;
         temp2->offsetPrev = offsetPrev;
 
@@ -1658,6 +1664,7 @@ void pastix_set_globals(char mode){
         irowPrev = temp->irowPrev;
         jqPrev = temp->jqPrev;
         inputformatPrev = temp->inputformatPrev;
+        symmetryflagPrev = temp->symmetryflagPrev;
         basePrev = temp->basePrev;
         offsetPrev = temp->offsetPrev;
         

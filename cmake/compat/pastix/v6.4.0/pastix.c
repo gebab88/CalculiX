@@ -276,8 +276,18 @@ void pastix_init(double *ad, double *au, double *adb, double *aub,
 
     piparm[IPARM_THREAD_NBR]			= nthread_mkl;
     piparm[IPARM_GPU_NBR]   			= (int) gpu;
-    piparm[IPARM_MIN_BLOCKSIZE] 		= 1024;
-    piparm[IPARM_MAX_BLOCKSIZE] 		= 2048;
+    // Block sizes: PaStiX's defaults on the CPU, where the larger blocks
+    // leave most threads waiting for their dependencies; the larger blocks
+    // are kept for the GPU. PASTIX_MIN_BLOCKSIZE and PASTIX_MAX_BLOCKSIZE
+    // override both.
+    piparm[IPARM_MIN_BLOCKSIZE] 		= gpu ? 1024 : 160;
+    piparm[IPARM_MAX_BLOCKSIZE] 		= gpu ? 2048 : 320;
+    env=getenv("PASTIX_MIN_BLOCKSIZE");
+    if( env && atoi(env) > 0 ) piparm[IPARM_MIN_BLOCKSIZE] = atoi(env);
+    env=getenv("PASTIX_MAX_BLOCKSIZE");
+    if( env && atoi(env) > 0 ) piparm[IPARM_MAX_BLOCKSIZE] = atoi(env);
+    if( piparm[IPARM_MAX_BLOCKSIZE] < piparm[IPARM_MIN_BLOCKSIZE] )
+        piparm[IPARM_MAX_BLOCKSIZE] = piparm[IPARM_MIN_BLOCKSIZE];
     piparm[IPARM_FACTORIZATION] 		= (*symmetryflag == 0) ? PastixFactLDLT : PastixFactLU;
     piparm[IPARM_TASKS2D_WIDTH] 		= globDoublePrecision ? 256 : 128;
     piparm[IPARM_REFINEMENT]             	= PastixRefineGMRES;
